@@ -216,3 +216,4 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+frontend/my-app/src/app/index.backup.tsx.txt

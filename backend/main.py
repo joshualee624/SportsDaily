@@ -118,6 +118,7 @@ def get_baseball_games(game_date: str | None = None):
     url = "https://v1.baseball.api-sports.io/games"
 
     data = fetch_api_data(url, today, "MLB")
+    print("Total games returned:", len(data["response"]))
     
     games = []
 
