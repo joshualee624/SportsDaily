@@ -23,14 +23,15 @@ app.add_middleware(
 
 API_KEY = os.getenv("API_SPORTS_KEY")
 
-def fetch_api_data(url, game_date, sport):
+def fetch_api_data(url, game_date, sport, game_id=None):
     headers = {
         "x-apisports-key": API_KEY
     }
 
-    params = {
-        "date": game_date
-    }
+    if game_id is not None:
+        params = {"id": game_id}
+    else:
+        params = {"date": game_date}
 
     try:
         response = requests.get(
@@ -118,7 +119,6 @@ def get_baseball_games(game_date: str | None = None):
     url = "https://v1.baseball.api-sports.io/games"
 
     data = fetch_api_data(url, today, "MLB")
-    print("Total games returned:", len(data["response"]))
     
     games = []
 
@@ -202,7 +202,7 @@ def get_hockey_games(game_date: str | None = None):
     url = "https://v1.hockey.api-sports.io/games"
 
     data = fetch_api_data(url, today, "NHL")
-
+    
     games = []
 
     for game in data["response"]:
@@ -271,3 +271,54 @@ def get_basketball_games(game_date: str | None = None):
     result = {"games": games}
     save_games_to_cache("basketball", today, result)
     return result
+
+
+@app.get("/games/hockey/{game_id}")
+def get_hockey_game(game_id: int):
+
+    url = "https://v1.hockey.api-sports.io/games"
+
+    data = fetch_api_data(
+        url,
+        None,
+        "NHL",
+        game_id=game_id
+    )
+
+    if data.get("errors"):
+        raise HTTPException(
+            status_code=502,
+            detail="API-Sports returned an error."
+        )
+
+    for game in data["response"]:
+
+        if game["league"]["name"] != "NHL":
+            continue
+
+        if game["id"] != game_id:
+            continue
+
+        return {
+            "id": game["id"],
+            "date": game["date"],
+            "time": game["time"],
+            "timestamp": game["timestamp"],
+            "status": game["status"]["long"],
+            "status_short": game["status"]["short"],
+            "home_team": game["teams"]["home"]["name"],
+            "away_team": game["teams"]["away"]["name"],
+            "home_score": game["scores"]["home"],
+            "away_score": game["scores"]["away"],
+            "home_logo": game["teams"]["home"]["logo"],
+            "away_logo": game["teams"]["away"]["logo"],
+            "home_team_id": game["teams"]["home"]["id"],
+            "away_team_id": game["teams"]["away"]["id"],
+            "periods": game.get("periods"),
+            "has_events": game.get("events", False)
+        }
+
+    raise HTTPException(
+        status_code=404,
+        detail="NHL game not found."
+    )

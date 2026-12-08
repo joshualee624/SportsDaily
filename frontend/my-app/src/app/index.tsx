@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'expo-router';
 import {
   ActivityIndicator,
   Image,
@@ -221,7 +222,7 @@ function LiveDot() {
 
     AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
       if (mounted) setReduceMotion(enabled);
-    }).catch(() => {});
+    }).catch(() => { });
 
     const subscription = AccessibilityInfo.addEventListener(
       'reduceMotionChanged',
@@ -281,6 +282,7 @@ function GameSection({
   emptyMessage,
   error,
 }: GameSectionProps) {
+  const router = useRouter();
   return (
     <View style={styles.gameSection}>
       <Text style={styles.sectionTitle}>{title}</Text>
@@ -309,67 +311,79 @@ function GameSection({
             const awayWon = isFinal && hasScores && awayScore > homeScore;
 
             return (
-            <View key={game.id} style={styles.gameCard}>
-              <View style={styles.statusRow}>
-                {statusType === 'live' && <LiveDot />}
+              <Pressable
+                key={game.id}
+                style={styles.gameCard}
+                onPress={() =>
+                  router.push({
+                    pathname: '/game/[sport]/[id]',
+                    params: {
+                      sport: title.split(' ')[0].toLowerCase(),
+                      id: String(game.id),
+                    },
+                  })
+                }
+              >
+                <View style={styles.statusRow}>
+                  {statusType === 'live' && <LiveDot />}
 
-                <Text
-                  style={[
-                    styles.status,
-                    statusType === 'live' && styles.statusLive,
-                    statusType === 'final' && styles.statusFinal,
-                    statusType === 'upcoming' && styles.statusUpcoming,
-                    statusType === 'interrupted' && styles.statusInterrupted,
-                  ]}
-                >
-                  {gameStatus.label}
-                </Text>
-              </View>
-
-              <View style={styles.teamRow}>
-                <View style={styles.team}>
-                  <Image
-                    source={{ uri: game.away_logo }}
-                    style={styles.logo}
-                  />
                   <Text
                     style={[
-                      styles.teamName,
-                      awayWon && styles.winnerText,
-                      homeWon && styles.loserText,
+                      styles.status,
+                      statusType === 'live' && styles.statusLive,
+                      statusType === 'final' && styles.statusFinal,
+                      statusType === 'upcoming' && styles.statusUpcoming,
+                      statusType === 'interrupted' && styles.statusInterrupted,
                     ]}
                   >
-                    {game.away_team}
+                    {gameStatus.label}
                   </Text>
                 </View>
 
-                <Text style={styles.score}>
-                  {game.away_score ?? '-'}
-                </Text>
-              </View>
+                <View style={styles.teamRow}>
+                  <View style={styles.team}>
+                    <Image
+                      source={{ uri: game.away_logo }}
+                      style={styles.logo}
+                    />
+                    <Text
+                      style={[
+                        styles.teamName,
+                        awayWon && styles.winnerText,
+                        homeWon && styles.loserText,
+                      ]}
+                    >
+                      {game.away_team}
+                    </Text>
+                  </View>
 
-              <View style={styles.teamRow}>
-                <View style={styles.team}>
-                  <Image
-                    source={{ uri: game.home_logo }}
-                    style={styles.logo}
-                  />
-                  <Text
-                    style={[
-                      styles.teamName,
-                      homeWon && styles.winnerText,
-                      awayWon && styles.loserText,
-                    ]}
-                  >
-                    {game.home_team}
+                  <Text style={styles.score}>
+                    {game.away_score ?? '-'}
                   </Text>
                 </View>
 
-                <Text style={styles.score}>
-                  {game.home_score ?? '-'}
-                </Text>
-              </View>
-            </View>
+                <View style={styles.teamRow}>
+                  <View style={styles.team}>
+                    <Image
+                      source={{ uri: game.home_logo }}
+                      style={styles.logo}
+                    />
+                    <Text
+                      style={[
+                        styles.teamName,
+                        homeWon && styles.winnerText,
+                        awayWon && styles.loserText,
+                      ]}
+                    >
+                      {game.home_team}
+                    </Text>
+                  </View>
+
+                  <Text style={styles.score}>
+                    {game.home_score ?? '-'}
+                  </Text>
+                </View>
+              </Pressable>
             );
           })}
         </View>
@@ -408,7 +422,7 @@ export default function HomeScreen() {
   useEffect(() => {
     let cancelled = false;
     let isLoadingGames = false;
-    
+
     async function fetchGames(
       endpoint: string,
       gameDate: string = selectedDate
@@ -454,63 +468,63 @@ export default function HomeScreen() {
         .sort((a, b) => a.timestamp - b.timestamp);
     }
 
-  
-  
-  async function loadGames() {
-    if (isLoadingGames) {
-      return;
+
+
+    async function loadGames() {
+      if (isLoadingGames) {
+        return;
+      }
+
+      isLoadingGames = true;
+
+      const results = await Promise.allSettled([
+        fetchGamesForLocalDate('/games/baseball'),
+        fetchGamesForLocalDate('/games/football'),
+        fetchGamesForLocalDate('/games/hockey'),
+        fetchGamesForLocalDate('/games/basketball'),
+      ]);
+
+      if (cancelled) {
+        return;
+      }
+
+      const [baseball, football, hockey, basketball] = results;
+
+      if (baseball.status === 'fulfilled') {
+        setBaseballGames(baseball.value);
+        setBaseballError('');
+      } else {
+        setBaseballGames([]);
+        setBaseballError('Could not load MLB games.');
+      }
+
+      if (football.status === 'fulfilled') {
+        setFootballGames(football.value);
+        setFootballError('');
+      } else {
+        setFootballGames([]);
+        setFootballError('Could not load NFL games.');
+      }
+
+      if (hockey.status === 'fulfilled') {
+        setHockeyGames(hockey.value);
+        setHockeyError('');
+      } else {
+        setHockeyGames([]);
+        setHockeyError('Could not load NHL games.');
+      }
+
+      if (basketball.status === 'fulfilled') {
+        setBasketballGames(basketball.value);
+        setBasketballError('');
+      } else {
+        setBasketballGames([]);
+        setBasketballError('Could not load NBA games.');
+      }
+
+      setLoading(false);
+      isLoadingGames = false;
     }
-
-    isLoadingGames = true;
-
-    const results = await Promise.allSettled([
-      fetchGamesForLocalDate('/games/baseball'),
-      fetchGamesForLocalDate('/games/football'),
-      fetchGamesForLocalDate('/games/hockey'),
-      fetchGamesForLocalDate('/games/basketball'),
-    ]);
-
-    if (cancelled) {
-      return;
-    }
-
-    const [baseball, football, hockey, basketball] = results;
-
-    if (baseball.status === 'fulfilled') {
-      setBaseballGames(baseball.value);
-      setBaseballError('');
-    } else {
-      setBaseballGames([]);
-      setBaseballError('Could not load MLB games.');
-    }
-
-    if (football.status === 'fulfilled') {
-      setFootballGames(football.value);
-      setFootballError('');
-    } else {
-      setFootballGames([]);
-      setFootballError('Could not load NFL games.');
-    }
-
-    if (hockey.status === 'fulfilled') {
-      setHockeyGames(hockey.value);
-      setHockeyError('');
-    } else {
-      setHockeyGames([]);
-      setHockeyError('Could not load NHL games.');
-    }
-
-    if (basketball.status === 'fulfilled') {
-      setBasketballGames(basketball.value);
-      setBasketballError('');
-    } else {
-      setBasketballGames([]);
-      setBasketballError('Could not load NBA games.');
-    }
-
-    setLoading(false);
-    isLoadingGames = false;
-  }
 
 
     loadGames();
@@ -544,149 +558,149 @@ export default function HomeScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
-    <View style={styles.header}>
-      <Text style={styles.title}>SportsDaily</Text>
-      <Text style={styles.subtitle}>Scores, schedules, and more</Text>
-    </View>
+      <View style={styles.header}>
+        <Text style={styles.title}>SportsDaily</Text>
+        <Text style={styles.subtitle}>Scores, schedules, and more</Text>
+      </View>
 
-    <View style={styles.sportNavigation}>
-      {['ALL', 'MLB', 'NFL', 'NHL', 'NBA'].map((sport) => (
-        <Pressable
-          key={sport}
-          onPress={() => setSelectedSport(sport)}
-          style={[
-            styles.sportButton,
-            selectedSport === sport && styles.sportButtonActive,
-          ]}
-        >
-          <Text
+      <View style={styles.sportNavigation}>
+        {['ALL', 'MLB', 'NFL', 'NHL', 'NBA'].map((sport) => (
+          <Pressable
+            key={sport}
+            onPress={() => setSelectedSport(sport)}
             style={[
-              styles.sportButtonText,
-              selectedSport === sport && styles.sportButtonTextActive,
+              styles.sportButton,
+              selectedSport === sport && styles.sportButtonActive,
             ]}
           >
-            {sport === 'ALL' ? 'All Sports' : sport}
-          </Text>
+            <Text
+              style={[
+                styles.sportButtonText,
+                selectedSport === sport && styles.sportButtonTextActive,
+              ]}
+            >
+              {sport === 'ALL' ? 'All Sports' : sport}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <View style={styles.dateNavigation}>
+        <Pressable
+          style={styles.dateButton}
+          onPress={() => changeDate(-1)}
+        >
+          <Text style={styles.dateButtonText}>←</Text>
         </Pressable>
-      ))}
-    </View>
 
-    <View style={styles.dateNavigation}>
-      <Pressable
-        style={styles.dateButton}
-        onPress={() => changeDate(-1)}
-      >
-        <Text style={styles.dateButtonText}>←</Text>
-      </Pressable>
-
-      <Text style={styles.selectedDate}>
-        {formatSelectedDate(selectedDate)}
-      </Text>
-
-      <Pressable
-        style={styles.dateButton}
-        onPress={() => changeDate(1)}
-      >
-        <Text style={styles.dateButtonText}>→</Text>
-      </Pressable>
-    </View>
-
-    <View style={styles.todayContainer}>
-      <Pressable
-        style={styles.todayButton}
-        onPress={goToToday}
-      >
-        <Text style={styles.todayButtonText}>TODAY</Text>
-      </Pressable>
-    </View>
-
-    <Text style={styles.mainSectionTitle}>
-      Game Scores & Upcoming Games
-    </Text>
-
-    {(selectedSport === 'ALL' || selectedSport === 'MLB') && (
-      <GameSection
-        title="MLB Games"
-        games={baseballGames}
-        emptyMessage="No MLB games."
-        error={baseballError}
-      />
-    )}
-
-    {(selectedSport === 'ALL' || selectedSport === 'NFL') && (
-      <GameSection
-        title="NFL Games"
-        games={footballGames}
-        emptyMessage="No NFL games."
-        error={footballError}
-      />
-    )}
-
-    {(selectedSport === 'ALL' || selectedSport === 'NHL') && (
-      <GameSection
-        title="NHL Games"
-        games={hockeyGames}
-        emptyMessage="No NHL games."
-        error={hockeyError}
-      />
-    )}
-
-    {(selectedSport === 'ALL' || selectedSport === 'NBA') && (
-      <GameSection
-        title="NBA Games"
-        games={basketballGames}
-        emptyMessage="No NBA games."
-        error={basketballError}
-      />
-    )}
-
-    <View style={styles.dailyChallenge}>
-      <Text style={styles.dailyChallengeTitle}>
-        SportsDaily Daily Challenge
-      </Text>
-
-      <Text style={styles.dailyChallengeDescription}>
-        A new sports challenge every day. Coming soon!
-      </Text>
-    </View>
-
-    <View style={styles.featuresRow}>
-      <View style={styles.featureCard}>
-        <Text style={styles.featureTitle}>
-          Players of the Day
+        <Text style={styles.selectedDate}>
+          {formatSelectedDate(selectedDate)}
         </Text>
 
-        <Text style={styles.featureDescription}>
-          Discover the day's top-performing athletes.
+        <Pressable
+          style={styles.dateButton}
+          onPress={() => changeDate(1)}
+        >
+          <Text style={styles.dateButtonText}>→</Text>
+        </Pressable>
+      </View>
+
+      <View style={styles.todayContainer}>
+        <Pressable
+          style={styles.todayButton}
+          onPress={goToToday}
+        >
+          <Text style={styles.todayButtonText}>TODAY</Text>
+        </Pressable>
+      </View>
+
+      <Text style={styles.mainSectionTitle}>
+        Game Scores & Upcoming Games
+      </Text>
+
+      {(selectedSport === 'ALL' || selectedSport === 'MLB') && (
+        <GameSection
+          title="MLB Games"
+          games={baseballGames}
+          emptyMessage="No MLB games."
+          error={baseballError}
+        />
+      )}
+
+      {(selectedSport === 'ALL' || selectedSport === 'NFL') && (
+        <GameSection
+          title="NFL Games"
+          games={footballGames}
+          emptyMessage="No NFL games."
+          error={footballError}
+        />
+      )}
+
+      {(selectedSport === 'ALL' || selectedSport === 'NHL') && (
+        <GameSection
+          title="NHL Games"
+          games={hockeyGames}
+          emptyMessage="No NHL games."
+          error={hockeyError}
+        />
+      )}
+
+      {(selectedSport === 'ALL' || selectedSport === 'NBA') && (
+        <GameSection
+          title="NBA Games"
+          games={basketballGames}
+          emptyMessage="No NBA games."
+          error={basketballError}
+        />
+      )}
+
+      <View style={styles.dailyChallenge}>
+        <Text style={styles.dailyChallengeTitle}>
+          SportsDaily Daily Challenge
+        </Text>
+
+        <Text style={styles.dailyChallengeDescription}>
+          A new sports challenge every day. Coming soon!
+        </Text>
+      </View>
+
+      <View style={styles.featuresRow}>
+        <View style={styles.featureCard}>
+          <Text style={styles.featureTitle}>
+            Players of the Day
+          </Text>
+
+          <Text style={styles.featureDescription}>
+            Discover the day's top-performing athletes.
+            Coming soon!
+          </Text>
+        </View>
+
+        <View style={styles.featureCard}>
+          <Text style={styles.featureTitle}>
+            Plays of the Day
+          </Text>
+
+          <Text style={styles.featureDescription}>
+            Watch the day's best sports highlights.
+            Coming soon!
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.newsSection}>
+        <Text style={styles.newsTitle}>
+          News & Fact of the Day
+        </Text>
+
+        <Text style={styles.newsDescription}>
+          Catch up on the latest sports stories and discover
+          something interesting from the world of sports.
           Coming soon!
         </Text>
       </View>
 
-      <View style={styles.featureCard}>
-        <Text style={styles.featureTitle}>
-          Plays of the Day
-        </Text>
-
-        <Text style={styles.featureDescription}>
-          Watch the day's best sports highlights.
-          Coming soon!
-        </Text>
-      </View>
-    </View>
-
-    <View style={styles.newsSection}>
-      <Text style={styles.newsTitle}>
-        News & Fact of the Day
-      </Text>
-
-      <Text style={styles.newsDescription}>
-        Catch up on the latest sports stories and discover
-        something interesting from the world of sports.
-        Coming soon!
-      </Text>
-    </View>
-
-  </ScrollView>
+    </ScrollView>
   );
 }
 
@@ -909,7 +923,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 12,
   },
-  
+
   dailyChallenge: {
     backgroundColor: '#17263E',
     borderRadius: 12,
